@@ -1,6 +1,13 @@
 package com.example.minibrowser;
 
 import android.app.Activity;
+import android.content.Intent;
+import android.content.res.Configuration;
+import android.graphics.drawable.GradientDrawable;
+import android.view.Gravity;
+import android.widget.FrameLayout;
+import android.widget.ProgressBar;
+import android.widget.TextView;
 import android.graphics.Insets;
 import android.net.Uri;
 import android.os.Build;
@@ -24,6 +31,11 @@ public class MainActivity extends Activity {
     private EditText address;
     private WebView popup;
     private LinearLayout root;
+    private LinearLayout bar;
+    private FrameLayout pages;
+    private ProgressBar progress;
+    private TextView back;
+    private TextView forward;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -36,6 +48,17 @@ public class MainActivity extends Activity {
         address = new EditText(this);
         address.setSingleLine(true);
         address.setHint("Search or enter address");
+        boolean dark = (getResources().getConfiguration().uiMode
+                & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
+        GradientDrawable pill = new GradientDrawable();
+        pill.setColor(dark ? 0xFF2C2C2E : 0xFFFFFFFF);
+        pill.setCornerRadius(dp(14));
+        address.setBackground(pill);
+        address.setTextColor(dark ? 0xFFFFFFFF : 0xFF000000);
+        address.setHintTextColor(0xFF8E8E93);
+        address.setTextSize(16);
+        address.setGravity(Gravity.CENTER);
+        address.setPadding(dp(16), dp(11), dp(16), dp(11));
         address.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
         address.setImeOptions(EditorInfo.IME_ACTION_GO);
         address.setSelectAllOnFocus(true);
@@ -56,12 +79,19 @@ public class MainActivity extends Activity {
             @Override
             public void doUpdateVisitedHistory(WebView v, String url, boolean reload) {
                 if (!address.hasFocus()) address.setText(url);
+                updateButtons();
             }
         });
 
         web.getSettings().setSupportMultipleWindows(true);
         CookieManager.getInstance().setAcceptThirdPartyCookies(web, true);
         web.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public void onProgressChanged(WebView view, int value) {
+                progress.setProgress(value);
+                progress.setVisibility(value < 100 ? View.VISIBLE : View.INVISIBLE);
+            }
+
             @Override
             public boolean onCreateWindow(WebView view, boolean isDialog,
                                           boolean isUserGesture, Message resultMsg) {
@@ -84,11 +114,12 @@ public class MainActivity extends Activity {
                 });
 
                 web.setVisibility(View.GONE);
-                root.addView(popup, new LinearLayout.LayoutParams(-1, 0, 1));
+                pages.addView(popup, new FrameLayout.LayoutParams(-1, -1));
 
                 // This links the popup to the page that opened it
                 ((WebView.WebViewTransport) resultMsg.obj).setWebView(popup);
                 resultMsg.sendToTarget();
+                updateButtons();
                 return true;
             }
         });
@@ -98,8 +129,40 @@ public class MainActivity extends Activity {
             return true;
         });
 
-        root.addView(address, new LinearLayout.LayoutParams(-1, -2));
-        root.addView(web, new LinearLayout.LayoutParams(-1, 0, 1));
+        // Page on top, Safari-style bar at the bottom
+        pages = new FrameLayout(this);
+        pages.addView(web, new FrameLayout.LayoutParams(-1, -1));
+
+        progress = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
+        progress.setVisibility(View.INVISIBLE);
+
+        bar = new LinearLayout(this);
+        bar.setOrientation(LinearLayout.VERTICAL);
+        bar.setBackgroundColor(dark ? 0xFF1C1C1E : 0xFFF2F2F7);
+
+        LinearLayout.LayoutParams pillSize = new LinearLayout.LayoutParams(-1, -2);
+        pillSize.setMargins(dp(12), dp(8), dp(12), dp(2));
+        bar.addView(address, pillSize);
+
+        LinearLayout buttons = new LinearLayout(this);
+        back = button(buttons, "\u2039", "Back", 32, v -> goBack());
+        forward = button(buttons, "\u203A", "Forward", 32, v -> {
+            if (popup == null && web.canGoForward()) web.goForward();
+        });
+        button(buttons, "Share", "Share page", 15, v -> {
+            if (web.getUrl() == null) return;
+            Intent send = new Intent(Intent.ACTION_SEND);
+            send.setType("text/plain");
+            send.putExtra(Intent.EXTRA_TEXT, web.getUrl());
+            startActivity(Intent.createChooser(send, "Share"));
+        });
+        button(buttons, "\u21BB", "Reload", 24, v -> (popup != null ? popup : web).reload());
+        bar.addView(buttons, new LinearLayout.LayoutParams(-1, dp(48)));
+
+        root.addView(pages, new LinearLayout.LayoutParams(-1, 0, 1));
+        root.addView(progress, new LinearLayout.LayoutParams(-1, dp(3)));
+        root.addView(bar, new LinearLayout.LayoutParams(-1, -2));
+        updateButtons();
 
         // Keep content clear of the status bar and keyboard; let pages draw behind the nav bar
         if (Build.VERSION.SDK_INT >= 29) {
@@ -115,18 +178,16 @@ public class MainActivity extends Activity {
             }
             root.setOnApplyWindowInsetsListener((v, insets) -> {
                 if (Build.VERSION.SDK_INT >= 30) {
-                    Insets bars = insets.getInsets(WindowInsets.Type.systemBars()
-                            | WindowInsets.Type.displayCutout());
-                    int keyboard = insets.isVisible(WindowInsets.Type.ime())
-                            ? insets.getInsets(WindowInsets.Type.ime()).bottom : 0;
-                    v.setPadding(bars.left, bars.top, bars.right, keyboard);
+                    Insets i = insets.getInsets(WindowInsets.Type.systemBars()
+                            | WindowInsets.Type.displayCutout() | WindowInsets.Type.ime());
+                    v.setPadding(i.left, i.top, i.right, 0);
+                    bar.setPadding(0, 0, 0, i.bottom);
                     return WindowInsets.CONSUMED;
                 }
-                int bottom = insets.getSystemWindowInsetBottom();
                 v.setPadding(insets.getSystemWindowInsetLeft(),
                         insets.getSystemWindowInsetTop(),
-                        insets.getSystemWindowInsetRight(),
-                        bottom > insets.getStableInsetBottom() ? bottom : 0);
+                        insets.getSystemWindowInsetRight(), 0);
+                bar.setPadding(0, 0, 0, insets.getSystemWindowInsetBottom());
                 return insets.consumeSystemWindowInsets();
             });
         } else {
@@ -134,6 +195,38 @@ public class MainActivity extends Activity {
         }
         setContentView(root);
         address.requestFocus();
+    }
+
+    private int dp(int value) {
+        return Math.round(value * getResources().getDisplayMetrics().density);
+    }
+
+    private TextView button(LinearLayout row, String label, String description,
+                            int size, View.OnClickListener action) {
+        TextView t = new TextView(this);
+        t.setText(label);
+        t.setContentDescription(description);
+        t.setTextSize(size);
+        t.setTextColor(0xFF0A84FF);
+        t.setGravity(Gravity.CENTER);
+        t.setOnClickListener(action);
+        row.addView(t, new LinearLayout.LayoutParams(0, -1, 1));
+        return t;
+    }
+
+    private void updateButtons() {
+        if (back == null) return;
+        boolean canBack = popup != null || web.canGoBack();
+        boolean canForward = popup == null && web.canGoForward();
+        back.setEnabled(canBack);
+        back.setAlpha(canBack ? 1f : 0.3f);
+        forward.setEnabled(canForward);
+        forward.setAlpha(canForward ? 1f : 0.3f);
+    }
+
+    private void goBack() {
+        if (popup != null) closePopup();
+        else if (web.canGoBack()) web.goBack();
     }
 
     private void load(String text) {
@@ -156,11 +249,12 @@ public class MainActivity extends Activity {
 
     private void closePopup() {
         if (popup == null) return;
-        root.removeView(popup);
+        pages.removeView(popup);
         popup.destroy();
         popup = null;
         web.setVisibility(View.VISIBLE);
         address.setText(web.getUrl());
+        updateButtons();
     }
 
     @Override
