@@ -1,0 +1,29 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root { color-scheme: light dark; --bg:#f2f2f7; --card:#fff; --text:#000; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#000; --card:#1c1c1e; --text:#fff; } }
+  body { margin:0; padding:15vh 20px 20px; background:var(--bg); color:var(--text); font-family:sans-serif; text-align:center; }
+  h1 { font-size:34px; margin:0 0 24px; }
+  input { box-sizing:border-box; width:100%; max-width:420px; padding:14px 18px; font-size:16px; border:0; border-radius:14px; background:var(--card); color:var(--text); }
+  .grid { display:grid; grid-template-columns:repeat(4,1fr); gap:16px; max-width:420px; margin:32px auto; }
+  a { color:var(--text); text-decoration:none; font-size:12px; }
+  b { display:flex; align-items:center; justify-content:center; width:56px; height:56px; margin:0 auto 6px; border-radius:14px; background:var(--card); font-size:24px; }
+</style>
+</head>
+<body>
+  <h1>Browser</h1>
+  <form action="https://www.google.com/search">
+    <input type="search" name="q" placeholder="Search Google" required>
+  </form>
+  <div class="grid">
+    <a href="https://www.google.com"><b>G</b>Google</a>
+    <a href="https://www.youtube.com"><b>Y</b>YouTube</a>
+    <a href="https://github.com"><b>H</b>GitHub</a>
+    <a href="https://www.wikipedia.org"><b>W</b>Wikipedia</a>
+  </div>
+</body>
+</html>
