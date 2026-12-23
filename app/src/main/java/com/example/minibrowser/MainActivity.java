@@ -101,41 +101,40 @@ public class MainActivity extends Activity {
         root.addView(address, new LinearLayout.LayoutParams(-1, -2));
         root.addView(web, new LinearLayout.LayoutParams(-1, 0, 1));
 
-        // Keep content clear of system bars and the keyboard
-        if (Build.VERSION.SDK_INT >= 30) {
+        // Keep content clear of the status bar and keyboard; let pages draw behind the nav bar
         if (Build.VERSION.SDK_INT >= 29) {
-    getWindow().setNavigationBarColor(android.graphics.Color.TRANSPARENT);
-    if (Build.VERSION.SDK_INT >= 30) {
-        getWindow().setDecorFitsSystemWindows(false);
-    } else {
-        View decor = getWindow().getDecorView();
-        decor.setSystemUiVisibility(decor.getSystemUiVisibility()
-                | View.SYSTEM_UI_FLAG_LAYOUT_STABLE
-                | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
-                | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION);
-    }
-    root.setOnApplyWindowInsetsListener((v, insets) -> {
-        if (Build.VERSION.SDK_INT >= 30) {
-            Insets bars = insets.getInsets(WindowInsets.Type.systemBars()
-                    | WindowInsets.Type.displayCutout());
-            int keyboard = insets.isVisible(WindowInsets.Type.ime())
-                    ? insets.getInsets(WindowInsets.Type.ime()).bottom : 0;
-            v.setPadding(bars.left, bars.top, bars.right, keyboard);
-            return WindowInsets.CONSUMED;
+            getWindow().setNavigationBarColor(android.graphics.Color.TRANSPARENT);
+            if (Build.VERSION.SDK_INT >= 30) {
+                getWindow().setDecorFitsSystemWindows(false);
+            } else {
+                View decor = getWindow().getDecorView();
+                decor.setSystemUiVisibility(decor.getSystemUiVisibility()
+                        | View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+                        | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+                        | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION);
+            }
+            root.setOnApplyWindowInsetsListener((v, insets) -> {
+                if (Build.VERSION.SDK_INT >= 30) {
+                    Insets bars = insets.getInsets(WindowInsets.Type.systemBars()
+                            | WindowInsets.Type.displayCutout());
+                    int keyboard = insets.isVisible(WindowInsets.Type.ime())
+                            ? insets.getInsets(WindowInsets.Type.ime()).bottom : 0;
+                    v.setPadding(bars.left, bars.top, bars.right, keyboard);
+                    return WindowInsets.CONSUMED;
+                }
+                int bottom = insets.getSystemWindowInsetBottom();
+                v.setPadding(insets.getSystemWindowInsetLeft(),
+                        insets.getSystemWindowInsetTop(),
+                        insets.getSystemWindowInsetRight(),
+                        bottom > insets.getStableInsetBottom() ? bottom : 0);
+                return insets.consumeSystemWindowInsets();
+            });
+        } else {
+            root.setFitsSystemWindows(true);
         }
-        int bottom = insets.getSystemWindowInsetBottom();
-        v.setPadding(insets.getSystemWindowInsetLeft(),
-                insets.getSystemWindowInsetTop(),
-                insets.getSystemWindowInsetRight(),
-                bottom > insets.getStableInsetBottom() ? bottom : 0);
-        return insets.consumeSystemWindowInsets();
-    });
-} else {
-    root.setFitsSystemWindows(true);
-}
-setContentView(root);
+        setContentView(root);
         address.requestFocus();
-        }
+    }
 
     private void load(String text) {
         if (text.isEmpty()) return;
