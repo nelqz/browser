@@ -5,10 +5,14 @@ import android.graphics.Insets;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Message;
 import android.text.InputType;
+import android.view.View;
 import android.view.WindowInsets;
 import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputMethodManager;
+import android.webkit.CookieManager;
+import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
@@ -18,12 +22,14 @@ import android.widget.LinearLayout;
 public class MainActivity extends Activity {
     private WebView web;
     private EditText address;
+    private WebView popup;
+    private LinearLayout root;
 
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
 
-        LinearLayout root = new LinearLayout(this);
+        root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setFocusableInTouchMode(true);
 
@@ -50,6 +56,40 @@ public class MainActivity extends Activity {
             @Override
             public void doUpdateVisitedHistory(WebView v, String url, boolean reload) {
                 if (!address.hasFocus()) address.setText(url);
+            }
+        });
+
+        web.getSettings().setSupportMultipleWindows(true);
+        CookieManager.getInstance().setAcceptThirdPartyCookies(web, true);
+        web.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public boolean onCreateWindow(WebView view, boolean isDialog,
+                                          boolean isUserGesture, Message resultMsg) {
+                closePopup();
+                popup = new WebView(MainActivity.this);
+                popup.getSettings().setJavaScriptEnabled(true);
+                popup.getSettings().setDomStorageEnabled(true);
+                CookieManager.getInstance().setAcceptThirdPartyCookies(popup, true);
+                popup.setWebViewClient(new WebViewClient() {
+                    @Override
+                    public void doUpdateVisitedHistory(WebView v, String url, boolean reload) {
+                        address.setText(url);
+                    }
+                });
+                popup.setWebChromeClient(new WebChromeClient() {
+                    @Override
+                    public void onCloseWindow(WebView window) {
+                        closePopup();
+                    }
+                });
+
+                web.setVisibility(View.GONE);
+                root.addView(popup, new LinearLayout.LayoutParams(-1, 0, 1));
+
+                // This links the popup to the page that opened it
+                ((WebView.WebViewTransport) resultMsg.obj).setWebView(popup);
+                resultMsg.sendToTarget();
+                return true;
             }
         });
 
@@ -90,13 +130,24 @@ public class MainActivity extends Activity {
         imm.hideSoftInputFromWindow(address.getWindowToken(), 0);
         address.clearFocus();
         web.requestFocus();
+        closePopup();
         web.loadUrl(url);
+    }
+
+    private void closePopup() {
+        if (popup == null) return;
+        root.removeView(popup);
+        popup.destroy();
+        popup = null;
+        web.setVisibility(View.VISIBLE);
+        address.setText(web.getUrl());
     }
 
     @Override
     @SuppressWarnings("deprecation")
     public void onBackPressed() {
-        if (web.canGoBack()) web.goBack();
+        if (popup != null) closePopup();
+        else if (web.canGoBack()) web.goBack();
         else super.onBackPressed();
     }
 }
