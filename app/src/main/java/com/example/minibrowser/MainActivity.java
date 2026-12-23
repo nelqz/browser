@@ -133,6 +133,9 @@ public class MainActivity extends Activity {
 } else {
     root.setFitsSystemWindows(true);
 }
+setContentView(root);
+        address.requestFocus();
+        }
 
     private void load(String text) {
         if (text.isEmpty()) return;
