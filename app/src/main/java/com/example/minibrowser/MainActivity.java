@@ -132,7 +132,7 @@ public class MainActivity extends Activity {
     });
 } else {
     root.setFitsSystemWindows(true);
-        }
+}
 
     private void load(String text) {
         if (text.isEmpty()) return;
