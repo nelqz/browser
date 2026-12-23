@@ -27,6 +27,7 @@ import android.widget.EditText;
 import android.widget.LinearLayout;
 
 public class MainActivity extends Activity {
+    private static final String HOME = "file:///android_asset/home.html";
     private WebView web;
     private EditText address;
     private WebView popup;
@@ -78,7 +79,7 @@ public class MainActivity extends Activity {
 
             @Override
             public void doUpdateVisitedHistory(WebView v, String url, boolean reload) {
-                if (!address.hasFocus()) address.setText(url);
+                if (!address.hasFocus()) address.setText(HOME.equals(url) ? "" : url);
                 updateButtons();
             }
         });
@@ -150,11 +151,16 @@ public class MainActivity extends Activity {
             if (popup == null && web.canGoForward()) web.goForward();
         });
         button(buttons, "Share", "Share page", 15, v -> {
-            if (web.getUrl() == null) return;
+            if (web.getUrl() == null || HOME.equals(web.getUrl())) return;
             Intent send = new Intent(Intent.ACTION_SEND);
             send.setType("text/plain");
             send.putExtra(Intent.EXTRA_TEXT, web.getUrl());
             startActivity(Intent.createChooser(send, "Share"));
+        });
+        button(buttons, "\u2302", "Home", 26, v -> {
+            closePopup();
+            address.clearFocus();
+            web.loadUrl(HOME);
         });
         button(buttons, "\u21BB", "Reload", 24, v -> (popup != null ? popup : web).reload());
         bar.addView(buttons, new LinearLayout.LayoutParams(-1, dp(48)));
@@ -194,7 +200,8 @@ public class MainActivity extends Activity {
             root.setFitsSystemWindows(true);
         }
         setContentView(root);
-        address.requestFocus();
+        web.requestFocus();
+        web.loadUrl(HOME);
     }
 
     private int dp(int value) {
@@ -253,7 +260,7 @@ public class MainActivity extends Activity {
         popup.destroy();
         popup = null;
         web.setVisibility(View.VISIBLE);
-        address.setText(web.getUrl());
+        address.setText(HOME.equals(web.getUrl()) ? "" : web.getUrl());
         updateButtons();
     }
 
